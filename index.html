@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LexiScan Word Counter</title>
+<meta name="description" content="Count words and characters across single pages, URL lists, entire websites and uploaded documents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">LexiScan</span>
+      <span class="brand-tag">word &amp; character counter</span>
+    </div>
+    <div class="sys" role="status" aria-live="polite">
+      <span class="sys-dot" id="sysDot"></span>
+      <span id="sysStatus">Ready</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- Totals readout -->
+  <section class="readout hud" aria-label="Totals">
+    <div class="readout-main">
+      <span class="eyebrow" id="tWordsLabel">Total words</span>
+      <span class="big num" id="tWords" data-v="0">0</span>
+      <span class="readout-sub" id="tSources">No sources counted yet</span>
+      <label class="switch" for="optUnique">
+        <input type="checkbox" id="optUnique" role="switch">
+        <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+        <span class="switch-text">
+          <span class="switch-title">Unique text blocks only</span>
+          <span class="switch-sub">Count a repeated heading, menu, footer or paragraph once</span>
+        </span>
+      </label>
+      <div class="scope" id="scopeWrap">
+        <label for="scopeSelect">Showing totals for</label>
+        <select id="scopeSelect" class="input"></select>
+      </div>
+    </div>
+    <dl class="readout-grid">
+      <div class="stat"><dt>Characters</dt><dd class="num" id="tChars" data-v="0">0</dd></div>
+      <div class="stat"><dt>Characters, no spaces</dt><dd class="num" id="tCharsNs" data-v="0">0</dd></div>
+      <div class="stat"><dt>Sentences</dt><dd class="num" id="tSent" data-v="0">0</dd></div>
+      <div class="stat"><dt>Text blocks</dt><dd class="num" id="tPara" data-v="0">0</dd></div>
+      <div class="stat stat-dup"><dt>Duplicate words</dt><dd class="num" id="tDup" data-v="0">0</dd><span class="stat-note" id="tDupPct">0% of all words</span></div>
+      <div class="stat"><dt>Reading time</dt><dd class="num" id="tRead">0 min</dd></div>
+    </dl>
+  </section>
+
+  <!-- Input console -->
+  <section class="console hud" aria-label="Add sources">
+    <div class="tabs" role="tablist" aria-label="Input mode">
+      <button class="tab" role="tab" id="tab-single" aria-controls="pane-single" aria-selected="true" data-mode="single">
+        <span class="tab-k">01</span>Single URL
+      </button>
+      <button class="tab" role="tab" id="tab-multi" aria-controls="pane-multi" aria-selected="false" data-mode="multi" tabindex="-1">
+        <span class="tab-k">02</span>Multiple URLs
+      </button>
+      <button class="tab" role="tab" id="tab-site" aria-controls="pane-site" aria-selected="false" data-mode="site" tabindex="-1">
+        <span class="tab-k">03</span>Entire website
+      </button>
+      <button class="tab" role="tab" id="tab-docs" aria-controls="pane-docs" aria-selected="false" data-mode="docs" tabindex="-1">
+        <span class="tab-k">04</span>Documents
+      </button>
+    </div>
+
+    <div class="pane" id="pane-single" role="tabpanel" aria-labelledby="tab-single">
+      <form id="formSingle" class="field-row" novalidate>
+        <label for="singleUrl" class="sr-only">Page URL</label>
+        <input id="singleUrl" class="input" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/about" spellcheck="false">
+        <button class="btn primary" type="submit">Count page</button>
+      </form>
+      <p class="hint">Fetches one page and counts its visible text.</p>
+    </div>
+
+    <div class="pane" id="pane-multi" role="tabpanel" aria-labelledby="tab-multi" hidden>
+      <form id="formMulti" class="stack" novalidate>
+        <label for="multiUrls" class="sr-only">URLs, one per line</label>
+        <textarea id="multiUrls" class="input area" rows="6" spellcheck="false" placeholder="One URL per line&#10;https://example.com/&#10;https://example.com/pricing&#10;https://example.com/contact"></textarea>
+        <div class="field-row between">
+          <span class="hint" id="multiCount">0 valid URLs</span>
+          <button class="btn primary" type="submit">Count all URLs</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="pane" id="pane-site" role="tabpanel" aria-labelledby="tab-site" hidden>
+      <form id="formSite" class="field-row" novalidate>
+        <label for="siteUrl" class="sr-only">Website address</label>
+        <input id="siteUrl" class="input" type="url" inputmode="url" placeholder="https://example.com" spellcheck="false">
+        <button class="btn primary" type="submit">Scan website</button>
+      </form>
+      <p class="hint">Reads the sitemap first (robots.txt, sitemap.xml, sitemap_index.xml, WordPress wp-sitemap.xml). If no sitemap exists, it follows internal links. The page limit is under Options. Each domain is kept in its own history entry with its own totals; scanning a domain again replaces its previous results.</p>
+    </div>
+
+    <div class="pane" id="pane-docs" role="tabpanel" aria-labelledby="tab-docs" hidden>
+      <label class="drop" id="drop" for="fileInput">
+        <input id="fileInput" type="file" multiple
+          accept=".pdf,.docx,.odt,.pptx,.rtf,.txt,.md,.markdown,.html,.htm,.csv,.tsv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/rtf,text/plain,text/markdown,text/html,text/csv">
+        <span class="drop-icon" aria-hidden="true"></span>
+        <span class="drop-title">Drop documents here, or <u>browse</u></span>
+        <span class="drop-sub">PDF · DOCX · ODT · PPTX · RTF · TXT · MD · HTML · CSV — up to 50 MB each</span>
+      </label>
+      <div class="notice" id="rejectMsg" role="alert" hidden></div>
+    </div>
+
+    <details class="options" id="options">
+      <summary>Options</summary>
+      <div class="opt-grid">
+        <div class="opt">
+          <label for="optScope">Page content</label>
+          <select id="optScope" class="input">
+            <option value="body">Full page (header, menu, footer included)</option>
+            <option value="main">Main content only</option>
+          </select>
+        </div>
+        <div class="opt">
+          <label for="optProxy">Fetch method</label>
+          <select id="optProxy" class="input">
+            <option value="auto">Auto (direct, then corsproxy.io, then AllOrigins)</option>
+            <option value="direct">Direct only (site must allow CORS)</option>
+            <option value="corsproxy">corsproxy.io only</option>
+            <option value="allorigins">AllOrigins only</option>
+            <option value="custom">Custom proxy</option>
+          </select>
+        </div>
+        <div class="opt" id="corsKeyWrap">
+          <label for="optCorsKey">corsproxy.io API key</label>
+          <input id="optCorsKey" class="input" type="text" spellcheck="false" autocomplete="off" placeholder="Your corsproxy.io key">
+        </div>
+        <div class="opt" id="customProxyWrap" hidden>
+          <label for="optCustomProxy">Custom proxy URL</label>
+          <input id="optCustomProxy" class="input" type="text" spellcheck="false" placeholder="https://my-proxy.example/?url={url}">
+        </div>
+        <div class="opt">
+          <label for="optMax">Max pages (entire website)</label>
+          <input id="optMax" class="input" type="number" min="1" max="5000" value="200">
+        </div>
+        <div class="opt">
+          <label for="optConc">Parallel requests</label>
+          <input id="optConc" class="input" type="number" min="1" max="10" value="4">
+        </div>
+        <div class="opt checks">
+          <label class="check"><input type="checkbox" id="optMeta"> <span>Include page title &amp; meta description</span></label>
+          <label class="check"><input type="checkbox" id="optAlt"> <span>Include image alt text</span></label>
+        </div>
+      </div>
+    </details>
+
+    <div class="progress" id="progress" hidden>
+      <div class="bar"><span id="progBar"></span></div>
+      <div class="field-row between">
+        <span class="prog-text num" id="progText">Working…</span>
+        <div class="actions">
+          <button class="btn ghost small" id="stopBtn" type="button">Stop</button>
+          <button class="btn primary small" id="progRetryBtn" type="button" hidden>Retry failed</button>
+          <button class="btn ghost small" id="progCloseBtn" type="button" hidden>Dismiss</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <div class="results-area" id="resultsArea">
+
+  <section class="results" id="sitesSection" aria-label="Websites" hidden>
+    <div class="results-head">
+      <h2>Websites <span class="count num" id="siteCount">0</span></h2>
+      <div class="actions">
+        <button class="btn ghost small" id="archToggle" type="button" aria-controls="archList" aria-expanded="false" hidden>Show archived (0)</button>
+      </div>
+    </div>
+    <div class="site-list" id="siteList"></div>
+    <div class="site-list arch-list" id="archList" hidden></div>
+  </section>
+
+  <!-- Web pages: single URL + multiple URLs. Own history and totals. -->
+  <section class="results list-section" data-list="pages" aria-label="Web pages" hidden>
+    <div class="results-head">
+      <h2>Web pages <span class="count num" data-el="count">0</span></h2>
+      <div class="actions">
+        <button class="btn primary small" data-lact="retry" type="button" hidden>Retry failed (0)</button>
+        <button class="btn ghost small" data-lact="summary" type="button" disabled>Summary</button>
+        <button class="btn ghost small" data-lact="csv" type="button" disabled>Export CSV</button>
+        <button class="btn ghost small danger" data-lact="clear" type="button" disabled>Clear list</button>
+      </div>
+    </div>
+    <p class="list-stats" data-el="stats"></p>
+    <div class="table-wrap">
+      <table class="grid">
+        <thead data-el="head"></thead>
+        <tbody data-el="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Documents: uploaded files. Own history and totals. -->
+  <section class="results list-section" data-list="docs" aria-label="Documents" hidden>
+    <div class="results-head">
+      <h2>Documents <span class="count num" data-el="count">0</span></h2>
+      <div class="actions">
+        <button class="btn primary small" data-lact="retry" type="button" hidden>Retry failed (0)</button>
+        <button class="btn ghost small" data-lact="summary" type="button" disabled>Summary</button>
+        <button class="btn ghost small" data-lact="csv" type="button" disabled>Export CSV</button>
+        <button class="btn ghost small danger" data-lact="clear" type="button" disabled>Clear list</button>
+      </div>
+    </div>
+    <p class="list-stats" data-el="stats"></p>
+    <div class="table-wrap">
+      <table class="grid">
+        <thead data-el="head"></thead>
+        <tbody data-el="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="empty hud" id="empty">
+    <div class="empty-scan" aria-hidden="true"><span></span></div>
+    <p class="empty-title">Nothing scanned yet</p>
+    <p class="empty-text">Paste a URL, a list of URLs, or a website address above, or drop in documents. Web pages, documents and each scanned website keep their own history and totals.</p>
+  </div>
+
+  </div>
+</main>
+
+<footer class="wrap foot">
+  <p>Everything runs in your browser. Documents never leave your device. Web pages are fetched directly when the site allows it, otherwise through the proxy chosen under Options.</p>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
